@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JSON Comparer</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <h1>JSON Comparer</h1>
+
+  <div class="input-columns">
+    <div class="column">
+      <label for="input-a">JSON A</label>
+      <textarea id="input-a" placeholder="Paste JSON here..."></textarea>
+      <button id="btn-pretty-a">Pretty Print</button>
+    </div>
+    <div class="column">
+      <label for="input-b">JSON B</label>
+      <textarea id="input-b" placeholder="Paste JSON here..."></textarea>
+      <button id="btn-pretty-b">Pretty Print</button>
+    </div>
+  </div>
+
+  <div class="compare-row">
+    <button id="btn-compare">Compare</button>
+  </div>
+
+  <div id="error-banner" class="error-banner"></div>
+
+  <div id="diff-output"></div>
+</body>
+</html>

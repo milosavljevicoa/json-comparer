@@ -1,0 +1,28 @@
+# Binaries
+comparer
+json-comparer
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test binary
+*.test
+
+# Build output
+dist/
+bin/
+
+# Go module cache
+*.sum.bak
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
