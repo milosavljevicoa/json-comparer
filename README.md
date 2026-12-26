@@ -2,6 +2,8 @@
 
 A terminal app for exploring two JSON documents and viewing their differences. Paste or edit a document in each pane, press `Enter`, and read the differences grouped by kind.
 
+![jvi comparing two JSON documents, with their differences grouped by kind](docs/screenshot.png)
+
 The command is `jvi`. The name is a phonetic spelling of "vis-à-vis": the two documents are face to face, like the panes.
 
 It is a single binary. It saves nothing: the documents are lost when the app closes.
@@ -104,15 +106,6 @@ The pane with the thick border has the focus and receives key presses. Long line
 | Array Mismatch | The array elements at the same index have different types or values |
 
 A comparison runs only when you press `Enter`. If you then change a document by editing or pasting, the old differences stay visible and are marked "outdated, press Enter". Sorting keys does not mark them.
-
-## Code
-
-- `cmd/jvi/`: the entry point of the command
-- `jsontree/`: parsing, formatting, key sorting, folding and navigation
-- `compare/`: finding differences
-- `tui/`: the terminal interface
-
-Run the tests with `go test ./...`.
 
 ## License
 
