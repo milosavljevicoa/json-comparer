@@ -27,3 +27,11 @@ Line numbers are from before spec 01.
 - Editor temporary directory prefix: `jvi-` (`tui/editor.go:44`). Line numbers in `compare/`, `jsontree/` and `tui/` did not change.
 - Trap: `./jvi < /dev/null` still opens `/dev/tty` when there is a controlling terminal. To see the `jvi:` error and exit code 1, start it in a new session, for example Python `subprocess.run(..., start_new_session=True)`.
 - Interactive checks can run in `tmux` with `VISUAL` set to a small script. Always start it with its own socket and no config: `tmux -L <name> -f /dev/null`. Without `-f /dev/null`, the user's tmux-continuum plugin restores all their saved sessions into the test server.
+
+## Spec 02: done
+
+- `compare` API: `compare.Documents(a, b *jsontree.Node) []compare.Difference`, with `compare.Kind` and the five `Kind…` constants. Values are `[]byte`; `nil` means absent.
+- Shared pane interface: `paneContent` in `tui/model.go` (`title`, `render`, `navigate`, `scrollBy`, `find`, `keepPositionVisible`). `*documentPane` and `*differences` implement it. `model.content(p)` returns the content of any pane.
+- `documentPane` (`tui/document.go`) embeds `document` and holds the pane's name. Replace only the embedded `document`, never the whole `documentPane`, or the title is lost.
+- `model.focusedDocument()` is the only answer to "is the focused pane a document?"; it returns `nil` for pane 3.
+- To check that screens did not change: build the old commit from `git archive`, send the same keys to both binaries in `tmux`, and compare the `capture-pane -ep` output. Fill the panes with `tmux load-buffer` and `paste-buffer -p`, which leave the system clipboard alone.

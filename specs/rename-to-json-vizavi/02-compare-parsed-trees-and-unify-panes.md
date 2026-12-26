@@ -1,5 +1,6 @@
 ---
-status: pending
+status: done
+completed: 2026-12-26
 depends-on: 01-rename-to-json-vizavi.md
 ---
 

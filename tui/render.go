@@ -98,26 +98,10 @@ func (m *model) renderPanes() string {
 func (m *model) renderPane(p pane) string {
 	outer := m.paneSize(p)
 	focused := p == m.focus
-	title := fmt.Sprintf("%d %s", p.number(), m.paneTitle(p))
-	return renderFrame(title, m.paneContent(p, outer, focused), outer, focused)
-}
-
-func (m *model) paneTitle(p pane) string {
-	switch p {
-	case paneA:
-		return "Document A"
-	case paneB:
-		return "Document B"
-	default:
-		return m.differences.title()
-	}
-}
-
-func (m *model) paneContent(p pane, outer size, focused bool) []string {
-	if p == paneDifferences {
-		return m.differences.render(outer.contentWidth(), outer.contentHeight())
-	}
-	return m.documents[p].render(outer.contentWidth(), outer.contentHeight(), focused)
+	content := m.content(p)
+	title := fmt.Sprintf("%d %s", p.number(), content.title())
+	lines := content.render(outer.contentWidth(), outer.contentHeight(), focused)
+	return renderFrame(title, lines, outer, focused)
 }
 
 // renderFrame draws a border with the title in its top edge. The content must
@@ -162,7 +146,7 @@ func (m *model) availableKeys() string {
 	if m.zoomed {
 		layoutKeys = zoomedKeys
 	}
-	if m.focus == paneDifferences {
+	if m.focusedDocument() == nil {
 		return strings.Join([]string{generalKeys, differencesKeys, layoutKeys}, "  ")
 	}
 	return strings.Join([]string{generalKeys, documentKeys, layoutKeys, navigationKeys}, "  ")

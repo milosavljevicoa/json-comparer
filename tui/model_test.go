@@ -720,6 +720,13 @@ func TestOutdatedDifferences(t *testing.T) {
 	})
 }
 
+func TestSortKeepsShownDifferences(t *testing.T) {
+	app := newTestAppWithDocuments(t, `{"x":{"b":1,"a":2}}`, `{"y":{"d":3,"c":4}}`)
+	app.press("enter 1s2s3")
+	app.wantText(paneA, "{\n  \"x\": {\n    \"a\": 2,\n    \"b\": 1\n  }\n}")
+	app.wantScreen(`A: {"b":1,"a":2}`, `B: {"d":3,"c":4}`)
+}
+
 func TestDifferencesPaneKeys(t *testing.T) {
 	app := newTestAppWithDocuments(t, numberArray(100), "[]")
 	app.press("enter")

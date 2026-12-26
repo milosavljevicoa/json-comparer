@@ -1,8 +1,6 @@
 package compare_test
 
 import (
-	"encoding/json"
-	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -13,28 +11,42 @@ import (
 	"github.com/milosavljevicoa/json-vizavi/jsontree"
 )
 
-func raw(text string) json.RawMessage {
-	return json.RawMessage(text)
+func raw(text string) []byte {
+	return []byte(text)
 }
 
-func TestCompareJSON(t *testing.T) {
+func mustParse(t *testing.T, text string) *jsontree.Node {
+	t.Helper()
+	root, err := jsontree.Parse(text)
+	if err != nil {
+		t.Fatalf("parsing %.100q: %v", text, err)
+	}
+	return root
+}
+
+func compareTexts(t *testing.T, a, b string) []compare.Difference {
+	t.Helper()
+	return compare.Documents(mustParse(t, a), mustParse(t, b))
+}
+
+func TestDocuments(t *testing.T) {
 	tests := []struct {
 		name      string
 		a         string
 		b         string
-		wantDiffs []compare.DiffEntry
+		wantDiffs []compare.Difference
 	}{
 		{
 			name:      "identical_objects",
 			a:         `{"x":1,"y":"hello"}`,
 			b:         `{"x":1,"y":"hello"}`,
-			wantDiffs: []compare.DiffEntry{},
+			wantDiffs: []compare.Difference{},
 		},
 		{
 			name: "key_only_in_a",
 			a:    `{"x":1,"only_a":true}`,
 			b:    `{"x":1}`,
-			wantDiffs: []compare.DiffEntry{
+			wantDiffs: []compare.Difference{
 				{Path: "only_a", Kind: "missing_in_b", ValueA: raw(`true`), ValueB: nil},
 			},
 		},
@@ -42,7 +54,7 @@ func TestCompareJSON(t *testing.T) {
 			name: "key_only_in_b",
 			a:    `{"x":1}`,
 			b:    `{"x":1,"only_b":"hello"}`,
-			wantDiffs: []compare.DiffEntry{
+			wantDiffs: []compare.Difference{
 				{Path: "only_b", Kind: "missing_in_a", ValueA: nil, ValueB: raw(`"hello"`)},
 			},
 		},
@@ -50,7 +62,7 @@ func TestCompareJSON(t *testing.T) {
 			name: "different_string_values",
 			a:    `{"name":"alice"}`,
 			b:    `{"name":"bob"}`,
-			wantDiffs: []compare.DiffEntry{
+			wantDiffs: []compare.Difference{
 				{Path: "name", Kind: "value_mismatch", ValueA: raw(`"alice"`), ValueB: raw(`"bob"`)},
 			},
 		},
@@ -58,7 +70,7 @@ func TestCompareJSON(t *testing.T) {
 			name: "string_vs_number",
 			a:    `{"val":"42"}`,
 			b:    `{"val":42}`,
-			wantDiffs: []compare.DiffEntry{
+			wantDiffs: []compare.Difference{
 				{Path: "val", Kind: "type_mismatch", ValueA: raw(`"42"`), ValueB: raw(`42`)},
 			},
 		},
@@ -66,7 +78,7 @@ func TestCompareJSON(t *testing.T) {
 			name: "nested_objects",
 			a:    `{"parent":{"child":"old"}}`,
 			b:    `{"parent":{"child":"new"}}`,
-			wantDiffs: []compare.DiffEntry{
+			wantDiffs: []compare.Difference{
 				{Path: "parent.child", Kind: "value_mismatch", ValueA: raw(`"old"`), ValueB: raw(`"new"`)},
 			},
 		},
@@ -74,13 +86,13 @@ func TestCompareJSON(t *testing.T) {
 			name:      "identical_arrays",
 			a:         `[1,2,3]`,
 			b:         `[1,2,3]`,
-			wantDiffs: []compare.DiffEntry{},
+			wantDiffs: []compare.Difference{},
 		},
 		{
 			name: "array_diff_at_index",
 			a:    `[10,20,30]`,
 			b:    `[10,99,30]`,
-			wantDiffs: []compare.DiffEntry{
+			wantDiffs: []compare.Difference{
 				{Path: "[1]", Kind: "array_mismatch", ValueA: raw(`20`), ValueB: raw(`99`)},
 			},
 		},
@@ -88,7 +100,7 @@ func TestCompareJSON(t *testing.T) {
 			name: "array_different_lengths",
 			a:    `[1,2]`,
 			b:    `[1,2,3]`,
-			wantDiffs: []compare.DiffEntry{
+			wantDiffs: []compare.Difference{
 				{Path: "[2]", Kind: "missing_in_a", ValueA: nil, ValueB: raw(`3`)},
 			},
 		},
@@ -96,7 +108,7 @@ func TestCompareJSON(t *testing.T) {
 			name: "mixed_nesting",
 			a:    `{"items":[{"val":1},{"val":2}]}`,
 			b:    `{"items":[{"val":1},{"val":99}]}`,
-			wantDiffs: []compare.DiffEntry{
+			wantDiffs: []compare.Difference{
 				{Path: "items[1].val", Kind: "value_mismatch", ValueA: raw(`2`), ValueB: raw(`99`)},
 			},
 		},
@@ -104,7 +116,7 @@ func TestCompareJSON(t *testing.T) {
 			name: "null_vs_string_null",
 			a:    `{"x":null}`,
 			b:    `{"x":"null"}`,
-			wantDiffs: []compare.DiffEntry{
+			wantDiffs: []compare.Difference{
 				{Path: "x", Kind: "type_mismatch", ValueA: raw(`null`), ValueB: raw(`"null"`)},
 			},
 		},
@@ -112,7 +124,7 @@ func TestCompareJSON(t *testing.T) {
 			name: "null_value_absent_in_b",
 			a:    `{"x":null}`,
 			b:    `{}`,
-			wantDiffs: []compare.DiffEntry{
+			wantDiffs: []compare.Difference{
 				{Path: "x", Kind: "missing_in_b", ValueA: raw(`null`), ValueB: nil},
 			},
 		},
@@ -120,7 +132,7 @@ func TestCompareJSON(t *testing.T) {
 			name: "array_element_only_in_a",
 			a:    `[1,{"k":[ 2 ]}]`,
 			b:    `[1]`,
-			wantDiffs: []compare.DiffEntry{
+			wantDiffs: []compare.Difference{
 				{Path: "[1]", Kind: "missing_in_b", ValueA: raw(`{"k":[2]}`), ValueB: nil},
 			},
 		},
@@ -128,7 +140,7 @@ func TestCompareJSON(t *testing.T) {
 			name: "extra_null_element_is_not_absent",
 			a:    `[1]`,
 			b:    `[1,null]`,
-			wantDiffs: []compare.DiffEntry{
+			wantDiffs: []compare.Difference{
 				{Path: "[1]", Kind: "missing_in_a", ValueA: nil, ValueB: raw(`null`)},
 			},
 		},
@@ -136,7 +148,7 @@ func TestCompareJSON(t *testing.T) {
 			name: "array_elements_of_different_types",
 			a:    `[1,null,{},[]]`,
 			b:    `["1",0,[],"x"]`,
-			wantDiffs: []compare.DiffEntry{
+			wantDiffs: []compare.Difference{
 				{Path: "[0]", Kind: "array_mismatch", ValueA: raw(`1`), ValueB: raw(`"1"`)},
 				{Path: "[1]", Kind: "array_mismatch", ValueA: raw(`null`), ValueB: raw(`0`)},
 				{Path: "[2]", Kind: "array_mismatch", ValueA: raw(`{}`), ValueB: raw(`[]`)},
@@ -147,7 +159,7 @@ func TestCompareJSON(t *testing.T) {
 			name: "member_of_array_element_uses_member_kinds",
 			a:    `[{"t":1,"v":true}]`,
 			b:    `[{"t":null,"v":false}]`,
-			wantDiffs: []compare.DiffEntry{
+			wantDiffs: []compare.Difference{
 				{Path: "[0].t", Kind: "type_mismatch", ValueA: raw(`1`), ValueB: raw(`null`)},
 				{Path: "[0].v", Kind: "value_mismatch", ValueA: raw(`true`), ValueB: raw(`false`)},
 			},
@@ -156,7 +168,7 @@ func TestCompareJSON(t *testing.T) {
 			name: "object_vs_array_member",
 			a:    `{"x":{}}`,
 			b:    `{"x":[]}`,
-			wantDiffs: []compare.DiffEntry{
+			wantDiffs: []compare.Difference{
 				{Path: "x", Kind: "type_mismatch", ValueA: raw(`{}`), ValueB: raw(`[]`)},
 			},
 		},
@@ -164,7 +176,7 @@ func TestCompareJSON(t *testing.T) {
 			name: "root_type_mismatch",
 			a:    `null`,
 			b:    `{"x": 1}`,
-			wantDiffs: []compare.DiffEntry{
+			wantDiffs: []compare.Difference{
 				{Path: "", Kind: "type_mismatch", ValueA: raw(`null`), ValueB: raw(`{"x":1}`)},
 			},
 		},
@@ -172,7 +184,7 @@ func TestCompareJSON(t *testing.T) {
 			name: "root_value_mismatch",
 			a:    `1`,
 			b:    `2`,
-			wantDiffs: []compare.DiffEntry{
+			wantDiffs: []compare.Difference{
 				{Path: "", Kind: "value_mismatch", ValueA: raw(`1`), ValueB: raw(`2`)},
 			},
 		},
@@ -180,7 +192,7 @@ func TestCompareJSON(t *testing.T) {
 			name: "nested_paths",
 			a:    `{"user":{"address":{"city":"A"}},"items":[0,0,[1]]}`,
 			b:    `{"user":{"address":{"city":"B"}},"items":[0,0,[2]]}`,
-			wantDiffs: []compare.DiffEntry{
+			wantDiffs: []compare.Difference{
 				{Path: "user.address.city", Kind: "value_mismatch", ValueA: raw(`"A"`), ValueB: raw(`"B"`)},
 				{Path: "items[2][0]", Kind: "array_mismatch", ValueA: raw(`1`), ValueB: raw(`2`)},
 			},
@@ -189,19 +201,19 @@ func TestCompareJSON(t *testing.T) {
 			name:      "object_key_order_is_ignored",
 			a:         `{"x":1,"y":{"p":1,"q":2}}`,
 			b:         `{"y":{"q":2,"p":1},"x":1}`,
-			wantDiffs: []compare.DiffEntry{},
+			wantDiffs: []compare.Difference{},
 		},
 		{
 			name:      "escaped_key_matches",
 			a:         `{"A":1}`,
 			b:         `{"\u0041":1}`,
-			wantDiffs: []compare.DiffEntry{},
+			wantDiffs: []compare.Difference{},
 		},
 		{
 			name: "array_order_matters",
 			a:    `[1,2]`,
 			b:    `[2,1]`,
-			wantDiffs: []compare.DiffEntry{
+			wantDiffs: []compare.Difference{
 				{Path: "[0]", Kind: "array_mismatch", ValueA: raw(`1`), ValueB: raw(`2`)},
 				{Path: "[1]", Kind: "array_mismatch", ValueA: raw(`2`), ValueB: raw(`1`)},
 			},
@@ -210,7 +222,7 @@ func TestCompareJSON(t *testing.T) {
 			name: "values_keep_their_source_spelling",
 			a:    `{"n":1.50e+3,"s":"\u0041"}`,
 			b:    `{"n":7,"s":"B"}`,
-			wantDiffs: []compare.DiffEntry{
+			wantDiffs: []compare.Difference{
 				{Path: "n", Kind: "value_mismatch", ValueA: raw(`1.50e+3`), ValueB: raw(`7`)},
 				{Path: "s", Kind: "value_mismatch", ValueA: raw(`"\u0041"`), ValueB: raw(`"B"`)},
 			},
@@ -219,10 +231,7 @@ func TestCompareJSON(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			diffs, err := compare.CompareJSON(tc.a, tc.b)
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
+			diffs := compareTexts(t, tc.a, tc.b)
 			if !reflect.DeepEqual(diffs, tc.wantDiffs) {
 				t.Errorf("got %s\nwant %s", describe(diffs), describe(tc.wantDiffs))
 			}
@@ -230,7 +239,7 @@ func TestCompareJSON(t *testing.T) {
 	}
 }
 
-func describe(diffs []compare.DiffEntry) string {
+func describe(diffs []compare.Difference) string {
 	var b strings.Builder
 	for _, d := range diffs {
 		fmt.Fprintf(&b, "\n  %q %s A=%q B=%q", d.Path, d.Kind, d.ValueA, d.ValueB)
@@ -238,7 +247,7 @@ func describe(diffs []compare.DiffEntry) string {
 	return b.String()
 }
 
-func TestCompareJSON_ScalarEquality(t *testing.T) {
+func TestDocuments_ScalarEquality(t *testing.T) {
 	const longExponent = "100000000000000000000000000000"
 	const longExponentMinusOne = "99999999999999999999999999999"
 	tests := []struct {
@@ -282,10 +291,7 @@ func TestCompareJSON_ScalarEquality(t *testing.T) {
 	for _, tc := range tests {
 		for _, pair := range [][2]string{{tc.a, tc.b}, {tc.b, tc.a}} {
 			t.Run(pair[0]+" vs "+pair[1], func(t *testing.T) {
-				diffs, err := compare.CompareJSON(pair[0], pair[1])
-				if err != nil {
-					t.Fatalf("unexpected error: %v", err)
-				}
+				diffs := compareTexts(t, pair[0], pair[1])
 				if equal := len(diffs) == 0; equal != tc.equal {
 					t.Errorf("got equal %t, want %t", equal, tc.equal)
 				}
@@ -294,7 +300,7 @@ func TestCompareJSON_ScalarEquality(t *testing.T) {
 	}
 }
 
-func TestCompareJSON_HugeInputsAreFast(t *testing.T) {
+func TestDocuments_HugeInputsAreFast(t *testing.T) {
 	const (
 		size  = 5_000_000
 		depth = 9_000
@@ -315,11 +321,8 @@ func TestCompareJSON_HugeInputsAreFast(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			start := time.Now()
-			diffs, err := compare.CompareJSON(tc.a, tc.b)
+			diffs := compareTexts(t, tc.a, tc.b)
 			elapsed := time.Since(start)
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
 			if len(diffs) != 1 {
 				t.Errorf("got %d differences, want 1", len(diffs))
 			}
@@ -330,7 +333,7 @@ func TestCompareJSON_HugeInputsAreFast(t *testing.T) {
 	}
 }
 
-func TestCompareJSON_OrderIsFixed(t *testing.T) {
+func TestDocuments_OrderIsFixed(t *testing.T) {
 	const (
 		keys        = 50
 		repetitions = 20
@@ -353,10 +356,7 @@ func TestCompareJSON_OrderIsFixed(t *testing.T) {
 	b := "{" + strings.Join(membersB, ",") + "}"
 
 	for range repetitions {
-		diffs, err := compare.CompareJSON(a, b)
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
+		diffs := compareTexts(t, a, b)
 		var gotPaths []string
 		for _, d := range diffs {
 			gotPaths = append(gotPaths, d.Path)
@@ -367,11 +367,8 @@ func TestCompareJSON_OrderIsFixed(t *testing.T) {
 	}
 }
 
-func TestCompareJSON_ReturnEmptySliceNotNil(t *testing.T) {
-	diffs, err := compare.CompareJSON(`{"a":1}`, `{"a":1}`)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+func TestDocuments_ReturnEmptySliceNotNil(t *testing.T) {
+	diffs := compareTexts(t, `{"a":1}`, `{"a":1}`)
 	if diffs == nil {
 		t.Fatal("expected non-nil slice for identical JSON, got nil")
 	}
@@ -380,34 +377,34 @@ func TestCompareJSON_ReturnEmptySliceNotNil(t *testing.T) {
 	}
 }
 
-func TestCompareJSON_InvalidJSON(t *testing.T) {
-	tests := []struct {
-		name       string
-		a          string
-		b          string
-		wantPrefix string
-		wantLine   int
-	}{
-		{"invalid_a", `{bad json}`, `{"x":1}`, "parsing JSON A: ", 1},
-		{"invalid_b", `{"x":1}`, "{\nbad json}", "parsing JSON B: ", 2},
-		{"both_invalid", `bad`, "\nalso bad", "parsing JSON A: ", 1},
+func TestDocuments_LeavesTreesUnchanged(t *testing.T) {
+	const (
+		a = `{"b":{"d":1,"c":[1.0,null]},"a":"\u0041"}`
+		b = `{"e":{},"b":{"d":2,"c":[1]},"a":"A"}`
+	)
+	rootA, rootB := mustParse(t, a), mustParse(t, b)
+	compare.Documents(rootA, rootB)
+	if !reflect.DeepEqual(rootA, mustParse(t, a)) {
+		t.Errorf("document A changed to %s", jsontree.Compact(rootA))
 	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			_, err := compare.CompareJSON(tc.a, tc.b)
-			if err == nil {
-				t.Fatal("expected error for invalid JSON, got nil")
-			}
-			if !strings.HasPrefix(err.Error(), tc.wantPrefix) {
-				t.Errorf("got error %q, want prefix %q", err, tc.wantPrefix)
-			}
-			var parseErr *jsontree.ParseError
-			if !errors.As(err, &parseErr) {
-				t.Fatalf("got error %T, want it to wrap *jsontree.ParseError", err)
-			}
-			if parseErr.Line != tc.wantLine {
-				t.Errorf("got line %d, want %d", parseErr.Line, tc.wantLine)
-			}
-		})
+	if !reflect.DeepEqual(rootB, mustParse(t, b)) {
+		t.Errorf("document B changed to %s", jsontree.Compact(rootB))
+	}
+}
+
+func TestDocuments_SortingLaterKeepsDifferences(t *testing.T) {
+	rootA := mustParse(t, `{"x":{"b":1,"a":{"d":2,"c":3}}}`)
+	rootB := mustParse(t, `{"y":{"f":4,"e":5}}`)
+	want := []compare.Difference{
+		{Path: "x", Kind: compare.KindMissingInB, ValueA: raw(`{"b":1,"a":{"d":2,"c":3}}`), ValueB: nil},
+		{Path: "y", Kind: compare.KindMissingInA, ValueA: nil, ValueB: raw(`{"f":4,"e":5}`)},
+	}
+
+	diffs := compare.Documents(rootA, rootB)
+	jsontree.SortKeys(rootA)
+	jsontree.SortKeys(rootB)
+
+	if !reflect.DeepEqual(diffs, want) {
+		t.Errorf("got %s\nwant %s", describe(diffs), describe(want))
 	}
 }

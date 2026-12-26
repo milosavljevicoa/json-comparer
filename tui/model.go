@@ -27,8 +27,23 @@ const (
 	paneDifferences
 )
 
+var allPanes = []pane{paneA, paneB, paneDifferences}
+
 func (p pane) number() int {
 	return int(p) + 1
+}
+
+// paneContent is what every pane can do. Editing, pasting and sorting are not
+// part of it, because only documents support them.
+type paneContent interface {
+	title() string
+	render(width, height int, focused bool) []string
+	// navigate handles a movement key or a complete key sequence, and ignores
+	// any other.
+	navigate(keys string)
+	scrollBy(delta int)
+	find(query string, direction searchDirection) (found bool)
+	keepPositionVisible(height int)
 }
 
 // mode decides what key presses mean.
@@ -47,7 +62,7 @@ type model struct {
 
 	width, height int
 
-	documents   [2]document // by paneA and paneB
+	documents   [2]documentPane // by paneA and paneB
 	differences differences
 
 	focus     pane
@@ -62,7 +77,11 @@ type model struct {
 }
 
 func newModel(openEditor editorFunc, readClipboard func() (string, error)) *model {
-	return &model{openEditor: openEditor, readClipboard: readClipboard}
+	return &model{
+		openEditor:    openEditor,
+		readClipboard: readClipboard,
+		documents:     [2]documentPane{paneA: {name: "Document A"}, paneB: {name: "Document B"}},
+	}
 }
 
 // editorClosedMsg reports the result of editing the document in a pane.
@@ -119,7 +138,7 @@ func (m *model) handleNormalKey(key string) tea.Cmd {
 	if m.keyPrefix != "" {
 		sequence := m.keyPrefix + key
 		m.keyPrefix = ""
-		m.navigateDocument(sequence)
+		m.content(m.focus).navigate(sequence)
 		return nil
 	}
 
@@ -162,38 +181,26 @@ func (m *model) handleNormalKey(key string) tea.Cmd {
 	return nil
 }
 
-// focusedDocument returns nil when pane 3 is focused.
-func (m *model) focusedDocument() *document {
-	if m.focus == paneDifferences {
-		return nil
+func (m *model) content(p pane) paneContent {
+	if p == paneDifferences {
+		return &m.differences
 	}
-	return &m.documents[m.focus]
+	return &m.documents[p]
+}
+
+// focusedDocument returns nil when pane 3 is focused.
+func (m *model) focusedDocument() *documentPane {
+	document, _ := m.content(m.focus).(*documentPane)
+	return document
 }
 
 func (m *model) moveInFocusedPane(key string) {
+	content := m.content(m.focus)
 	if delta := halfPage(key, m.paneSize(m.focus).contentHeight()); delta != 0 {
-		m.scrollFocusedPane(delta)
+		content.scrollBy(delta)
 		return
 	}
-	if m.focus == paneDifferences {
-		m.differences.scroll.handleKey(key)
-		return
-	}
-	m.navigateDocument(key)
-}
-
-func (m *model) scrollFocusedPane(delta int) {
-	if document := m.focusedDocument(); document != nil {
-		document.scrollBy(delta)
-		return
-	}
-	m.differences.scroll.scrollBy(delta)
-}
-
-func (m *model) navigateDocument(keys string) {
-	if document := m.focusedDocument(); document != nil {
-		document.navigate(keys)
-	}
+	content.navigate(key)
 }
 
 func (m *model) leaveZoomOrQuit() tea.Cmd {
@@ -243,7 +250,7 @@ func (m *model) finishEditing(msg editorClosedMsg) {
 }
 
 func (m *model) pasteFromClipboard() {
-	if m.focus == paneDifferences {
+	if m.focusedDocument() == nil {
 		return
 	}
 	text, err := m.readClipboard()
@@ -264,7 +271,7 @@ func (m *model) handleTerminalPaste(text string) {
 		m.searchInput += firstLine
 		return
 	}
-	if m.mode != modeNormal || m.focus == paneDifferences {
+	if m.mode != modeNormal || m.focusedDocument() == nil {
 		return
 	}
 	m.keyPrefix = ""
@@ -288,7 +295,7 @@ func (m *model) paste(text string) {
 
 func (m *model) replaceDocument(target pane, text string) {
 	previous := m.documents[target].text
-	m.documents[target] = newDocument(text)
+	m.documents[target].document = newDocument(text)
 	if m.documents[target].text != previous {
 		m.differences.outdated = true
 	}
@@ -299,12 +306,7 @@ func (m *model) compareDocuments() {
 		m.message = "Cannot compare: " + err.Error()
 		return
 	}
-	entries, err := compare.CompareJSON(m.documents[paneA].text, m.documents[paneB].text)
-	if err != nil {
-		m.message = "Comparison failed: " + err.Error()
-		return
-	}
-	m.differences = newDifferences(entries)
+	m.differences = newDifferences(compare.Documents(m.documents[paneA].root, m.documents[paneB].root))
 	m.focus = paneDifferences
 }
 
@@ -322,9 +324,8 @@ func (m *model) checkComparable() error {
 }
 
 func (m *model) keepPositionsVisible() {
-	for i := range m.documents {
-		m.documents[i].keepPositionVisible(m.paneSize(pane(i)).contentHeight())
+	for _, p := range allPanes {
+		m.content(p).keepPositionVisible(m.paneSize(p).contentHeight())
 	}
-	m.differences.keepPositionVisible(m.paneSize(paneDifferences).contentHeight())
 	m.helpScroll.clamp(len(helpLines()), m.helpSize().contentHeight())
 }

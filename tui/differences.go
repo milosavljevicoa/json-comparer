@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -23,7 +22,7 @@ const (
 var absentStyle = lipgloss.NewStyle().Faint(true).Italic(true)
 
 type diffGroup struct {
-	kind  string
+	kind  compare.Kind
 	label string
 	style lipgloss.Style
 }
@@ -40,8 +39,8 @@ var diffGroups = []diffGroup{
 // diffLine is one line of pane 3: a group heading or a single difference.
 type diffLine struct {
 	style   lipgloss.Style
-	heading string             // empty for a difference
-	entry   *compare.DiffEntry // nil for a heading
+	heading string              // empty for a difference
+	entry   *compare.Difference // nil for a heading
 }
 
 // differences is the content of pane 3. The zero value means that no
@@ -53,8 +52,8 @@ type differences struct {
 	scroll   scroller
 }
 
-func newDifferences(entries []compare.DiffEntry) differences {
-	entriesByKind := map[string][]*compare.DiffEntry{}
+func newDifferences(entries []compare.Difference) differences {
+	entriesByKind := map[compare.Kind][]*compare.Difference{}
 	for i := range entries {
 		entry := &entries[i]
 		entriesByKind[entry.Kind] = append(entriesByKind[entry.Kind], entry)
@@ -82,6 +81,14 @@ func (d *differences) title() string {
 	return "Differences"
 }
 
+func (d *differences) navigate(keys string) {
+	d.scroll.handleKey(keys)
+}
+
+func (d *differences) scrollBy(delta int) {
+	d.scroll.scrollBy(delta)
+}
+
 func (d *differences) keepPositionVisible(height int) {
 	d.scroll.clamp(len(d.lines), height)
 }
@@ -94,7 +101,7 @@ func (d *differences) find(query string, direction searchDirection) (found bool)
 	return d.scroll.find(lines, query, direction)
 }
 
-func (d *differences) render(width, height int) []string {
+func (d *differences) render(width, height int, _ bool) []string {
 	if !d.compared {
 		return nil
 	}
@@ -145,14 +152,14 @@ func (l diffLine) path() string {
 	return l.entry.Path
 }
 
-func valueText(value json.RawMessage) string {
+func valueText(value []byte) string {
 	if value == nil {
 		return absentValueLabel
 	}
 	return string(value)
 }
 
-func renderValue(label string, value json.RawMessage, width int) string {
+func renderValue(label string, value []byte, width int) string {
 	width -= len(label)
 	if value == nil {
 		return label + absentStyle.Render(fitWidth(absentValueLabel, width))

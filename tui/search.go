@@ -62,14 +62,7 @@ func (m *model) search(direction searchDirection) {
 		m.message = "Nothing to repeat: press / to search"
 		return
 	}
-	if !m.findInFocusedPane(direction) {
+	if !m.content(m.focus).find(m.searchQuery, direction) {
 		m.message = "Not found: " + m.searchQuery
 	}
-}
-
-func (m *model) findInFocusedPane(direction searchDirection) (found bool) {
-	if document := m.focusedDocument(); document != nil {
-		return document.find(m.searchQuery, direction)
-	}
-	return m.differences.find(m.searchQuery, direction)
 }

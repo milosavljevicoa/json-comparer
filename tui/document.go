@@ -31,6 +31,16 @@ type document struct {
 	rawLines []string
 }
 
+// documentPane is pane 1 or 2. Its name stays when the document is replaced.
+type documentPane struct {
+	document
+	name string
+}
+
+func (p *documentPane) title() string {
+	return p.name
+}
+
 // newDocument reads text entered by the user. Blank text gives an empty document.
 func newDocument(text string) document {
 	if isBlank(text) {

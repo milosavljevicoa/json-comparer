@@ -2,51 +2,44 @@
 package compare
 
 import (
-	"encoding/json"
-	"fmt"
 	"strconv"
 
 	"github.com/milosavljevicoa/json-vizavi/jsontree"
 )
 
-// DiffEntry describes a single difference found between two JSON values.
-type DiffEntry struct {
-	Path   string          `json:"path"`
-	Kind   string          `json:"kind"`
-	ValueA json.RawMessage `json:"valueA"` // one-line JSON text; nil when absent
-	ValueB json.RawMessage `json:"valueB"`
-}
+// Kind says how the two documents do not match at a path.
+type Kind string
 
-// Kind constants for the five difference categories.
 const (
-	KindMissingInB    = "missing_in_b"
-	KindMissingInA    = "missing_in_a"
-	KindTypeMismatch  = "type_mismatch"
-	KindValueMismatch = "value_mismatch"
-	KindArrayMismatch = "array_mismatch"
+	KindMissingInB    Kind = "missing_in_b"
+	KindMissingInA    Kind = "missing_in_a"
+	KindTypeMismatch  Kind = "type_mismatch"
+	KindValueMismatch Kind = "value_mismatch"
+	KindArrayMismatch Kind = "array_mismatch"
 )
 
-// CompareJSON parses two JSON texts and returns their differences. Each object
+// Difference is one path at which the two documents do not match. It holds
+// copies of the values, so later changes to the documents do not affect it.
+type Difference struct {
+	Path   string
+	Kind   Kind
+	ValueA []byte // one-line JSON text; nil when absent
+	ValueB []byte
+}
+
+// Documents returns the differences between two parsed documents. Each object
 // lists A's keys in A's order, then the keys found only in B. The slice is
-// never nil. If a text is not valid JSON, the error wraps a *jsontree.ParseError.
-func CompareJSON(a, b string) ([]DiffEntry, error) {
-	rootA, err := jsontree.Parse(a)
-	if err != nil {
-		return nil, fmt.Errorf("parsing JSON A: %w", err)
-	}
-	rootB, err := jsontree.Parse(b)
-	if err != nil {
-		return nil, fmt.Errorf("parsing JSON B: %w", err)
-	}
-	c := &comparison{diffs: []DiffEntry{}}
-	c.compareValues(rootA, rootB, memberMismatch)
-	return c.diffs, nil
+// never nil.
+func Documents(a, b *jsontree.Node) []Difference {
+	c := &comparison{differences: []Difference{}}
+	c.compareValues(a, b, memberMismatch)
+	return c.differences
 }
 
 // mismatchKinds are the kinds to report for two values at the same path.
 type mismatchKinds struct {
-	differentType  string
-	differentValue string
+	differentType  Kind
+	differentValue Kind
 }
 
 var (
@@ -57,8 +50,8 @@ var (
 type comparison struct {
 	// path is a shared buffer that becomes a string only when a difference is
 	// found. A string per node would be slow for deeply nested documents.
-	path  []byte
-	diffs []DiffEntry
+	path        []byte
+	differences []Difference
 }
 
 func (c *comparison) compareValues(a, b *jsontree.Node, mismatch mismatchKinds) {
@@ -115,12 +108,12 @@ func (c *comparison) compareArrays(a, b *jsontree.Node) {
 }
 
 // report records a difference at the current path. An absent side is nil.
-func (c *comparison) report(kind string, a, b *jsontree.Node) {
-	c.diffs = append(c.diffs, DiffEntry{
+func (c *comparison) report(kind Kind, a, b *jsontree.Node) {
+	c.differences = append(c.differences, Difference{
 		Path:   string(c.path),
 		Kind:   kind,
-		ValueA: rawValue(a),
-		ValueB: rawValue(b),
+		ValueA: compactValue(a),
+		ValueB: compactValue(b),
 	})
 }
 
@@ -137,11 +130,11 @@ func (c *comparison) appendIndex(i int) {
 	c.path = append(c.path, ']')
 }
 
-func rawValue(n *jsontree.Node) json.RawMessage {
+func compactValue(n *jsontree.Node) []byte {
 	if n == nil {
 		return nil
 	}
-	return json.RawMessage(jsontree.Compact(n))
+	return []byte(jsontree.Compact(n))
 }
 
 func membersByKey(object *jsontree.Node) map[string]*jsontree.Node {
