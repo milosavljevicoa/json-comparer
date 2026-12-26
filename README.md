@@ -12,7 +12,14 @@ You need Go 1.26.4 or later.
 go install github.com/milosavljevicoa/json-vizavi/cmd/jvi@latest
 ```
 
-Or run `go build ./cmd/jvi` in a clone of this repository.
+Go puts `jvi` in `~/go/bin` by default, so that folder must be on your `PATH`.
+
+Or build it from a clone of this repository:
+
+```bash
+go build ./cmd/jvi
+./jvi
+```
 
 ## Usage
 
