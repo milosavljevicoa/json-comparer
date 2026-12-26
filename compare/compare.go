@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strconv"
 
-	"json-comparer/jsontree"
+	"github.com/milosavljevicoa/json-vizavi/jsontree"
 )
 
 // DiffEntry describes a single difference found between two JSON values.

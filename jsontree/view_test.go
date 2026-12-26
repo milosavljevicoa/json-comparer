@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"json-comparer/jsontree"
+	"github.com/milosavljevicoa/json-vizavi/jsontree"
 )
 
 // Unfolded, this document has these lines:

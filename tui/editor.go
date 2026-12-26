@@ -41,7 +41,7 @@ type editSession struct {
 }
 
 func startEditSession(text string) (*editSession, error) {
-	directory, err := os.MkdirTemp("", "json-comparer-")
+	directory, err := os.MkdirTemp("", "jvi-")
 	if err != nil {
 		return nil, fmt.Errorf("creating a temporary directory: %w", err)
 	}

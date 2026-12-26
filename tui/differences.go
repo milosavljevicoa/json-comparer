@@ -7,7 +7,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	"json-comparer/compare"
+	"github.com/milosavljevicoa/json-vizavi/compare"
 )
 
 const (

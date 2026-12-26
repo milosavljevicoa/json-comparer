@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"json-comparer/jsontree"
+	"github.com/milosavljevicoa/json-vizavi/jsontree"
 )
 
 const messyDocument = ` {"b" :1.0, "\u0061":[ ],"list":[1e3,{"x y":"a, b: c"} , [null]],"o":{ }}`

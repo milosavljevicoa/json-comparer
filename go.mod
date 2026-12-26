@@ -1,4 +1,4 @@
-module json-comparer
+module github.com/milosavljevicoa/json-vizavi
 
 go 1.26.4
 

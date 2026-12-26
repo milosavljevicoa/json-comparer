@@ -10,7 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/atotto/clipboard"
 
-	"json-comparer/compare"
+	"github.com/milosavljevicoa/json-vizavi/compare"
 )
 
 // Run shows the app and returns when the user quits.

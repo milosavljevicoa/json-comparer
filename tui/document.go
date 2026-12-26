@@ -6,7 +6,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	"json-comparer/jsontree"
+	"github.com/milosavljevicoa/json-vizavi/jsontree"
 )
 
 const emptyDocumentHint = "Empty. Press e to edit or p to paste."

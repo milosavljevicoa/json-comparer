@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"json-comparer/jsontree"
+	"github.com/milosavljevicoa/json-vizavi/jsontree"
 )
 
 func mustParse(t *testing.T, text string) *jsontree.Node {

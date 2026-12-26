@@ -1,6 +1,8 @@
-# JSON Comparer
+# json-vizavi
 
 A terminal app for exploring two JSON documents and viewing their differences. Paste or edit a document in each pane, press `Enter`, and read the differences grouped by kind.
+
+The command is `jvi`. The name is a phonetic spelling of "vis-à-vis": the two documents are face to face, like the panes.
 
 It is a single binary. It saves nothing: the documents are lost when the app closes.
 
@@ -9,8 +11,8 @@ It is a single binary. It saves nothing: the documents are lost when the app clo
 You need Go 1.26.4 or later.
 
 ```bash
-go build -o comparer .
-./comparer
+go build ./cmd/jvi
+./jvi
 ```
 
 The app takes no command-line arguments. The terminal must be at least 60 columns by 15 rows.
@@ -105,8 +107,13 @@ A comparison runs only when you press `Enter`. If you then change a document by 
 
 ## Code
 
+- `cmd/jvi/`: the entry point of the command
 - `jsontree/`: parsing, formatting, key sorting, folding and navigation
 - `compare/`: finding differences
 - `tui/`: the terminal interface
 
 Run the tests with `go test ./...`.
+
+## License
+
+[MIT](LICENSE)

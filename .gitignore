@@ -1,6 +1,5 @@
 # Binaries
-comparer
-json-comparer
+/jvi
 *.exe
 *.exe~
 *.dll
@@ -26,3 +25,6 @@ bin/
 # OS
 .DS_Store
 Thumbs.db
+
+# Old local specs, kept out of the repository
+/specs/json-comparer/

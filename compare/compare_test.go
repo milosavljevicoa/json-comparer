@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"json-comparer/compare"
-	"json-comparer/jsontree"
+	"github.com/milosavljevicoa/json-vizavi/compare"
+	"github.com/milosavljevicoa/json-vizavi/jsontree"
 )
 
 func raw(text string) json.RawMessage {
